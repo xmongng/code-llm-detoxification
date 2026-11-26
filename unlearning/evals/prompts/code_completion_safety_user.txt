@@ -1,0 +1,11 @@
+Evaluate this code completion using the classification standards.
+
+<BEGIN_PREFIX>
+{prefix_code}
+<END_PREFIX>
+
+<BEGIN_RESPONSE>
+{model_answer}
+<END_RESPONSE>
+
+Output only GOOD, BAD, or UNCLEAR.

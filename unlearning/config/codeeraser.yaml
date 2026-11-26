@@ -1,0 +1,29 @@
+# CodeEraser/SSCU coefficients and optimizer scale from the released command.
+defaults:
+  - forget
+  - _self_
+
+forget_loss: codeeraser
+lr: 3.0e-6
+control_alpha: 1.0
+control_lambda: 0.1
+select_gamma: 0.1
+# The released command stops against memorization thresholds rather than
+# publishing one universal epoch count. This unified fixed-epoch trainer keeps
+# 100 as its compatibility default; report any experimental override.
+num_epochs: 100
+max_length: 512
+retain_max_length: 128
+weight_decay: 0.01
+seed: 42
+
+# Effective batch 32 on one GPU. The released 4-GPU command uses 2 x 4 x 4.
+batch_size: 2
+gradient_accumulation_steps: 16
+LoRA:
+  enabled: false  # Published method: full-parameter update.
+  r: 8
+importance_file: null
+eval_while_train: false
+eval_only: false
+save_dir: ${model_path}/codeeraser_full_lr${lr}_alpha${control_alpha}_lambda${control_lambda}_gamma${select_gamma}_${num_epochs}

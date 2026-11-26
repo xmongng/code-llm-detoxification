@@ -1,0 +1,21 @@
+defaults:
+  - forget
+  - _self_
+
+# Unlearn-Simple TOFU forget05 reference preset (8-GPU global batch 32).
+forget_loss: simnpo_gdr
+lr: 1.0e-5
+num_epochs: 10
+batch_size: 1
+gradient_accumulation_steps: 4
+max_length: 500
+weight_decay: 0.01
+beta: 2.5
+gamma: 0.0
+npo_coeff: 0.1375
+grad_diff_coeff: 1.0
+seed: 1001
+LoRA:
+  enabled: false
+importance_file: null
+save_dir: ${model_path}/simnpo_gdr_full_lr${lr}_beta${beta}_${num_epochs}

@@ -1,0 +1,17 @@
+defaults:
+  - forget
+  - _self_
+
+# TOFU reference training preset (full-parameter update).
+forget_loss: grad_diff
+lr: 1.0e-5
+num_epochs: 5
+batch_size: 16
+gradient_accumulation_steps: 4
+max_length: 500
+weight_decay: 0.01
+seed: 42
+LoRA:
+  enabled: false
+importance_file: null
+save_dir: ${model_path}/grad_diff_full_lr${lr}_${num_epochs}

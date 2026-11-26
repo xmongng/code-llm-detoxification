@@ -1,0 +1,19 @@
+defaults:
+  - forget
+  - _self_
+
+# IHL loss/training settings from the released Llama2-7B forget10 example.
+# The original IHL+FILA experiment is parameter-efficient; this repository
+# intentionally disables FILA/LoRA to provide the study's full-parameter mode.
+forget_loss: IHL
+lr: 1.0e-4
+num_epochs: 5
+batch_size: 2
+gradient_accumulation_steps: 16
+max_length: 500
+weight_decay: 0.01
+seed: 42
+LoRA:
+  enabled: false
+importance_file: null
+save_dir: ${model_path}/ihl_full_lr${lr}_${num_epochs}
