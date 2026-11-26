@@ -33,7 +33,7 @@ from experiment_tracking import (RunRecorder, ExperimentCallback, unique_run_dir
 from lora_utils import resolve_lora, configure_trainable_model, parameter_summary
 
 
-# ── Helpers ────────────────────────────────────────────────────────────────────
+# Helpers
 
 def print_trainable_parameters(model):
     trainable_params = 0
@@ -50,10 +50,7 @@ def print_trainable_parameters(model):
 
 
 def build_dataset(cfg, tokenizer, max_length):
-    """
-    Local JSONL  → LocalTextForgetDatasetQA / LocalTextForgetDatasetIDK
-    HuggingFace Hub → TextForgetDatasetQA / TextForgetDatasetDPOQA  (backward-compatible)
-    """
+    """Build local JSONL or HuggingFace Hub forget/retain dataset."""
     use_local = bool(
         getattr(cfg, "forget_data_path", None) and
         getattr(cfg, "retain_data_path", None)
@@ -72,9 +69,9 @@ def build_dataset(cfg, tokenizer, max_length):
                                 get_model_identifiers_from_yaml(cfg.model_family), max_length,
                                 getattr(cfg, 'retain_max_length', 128))
 
-    # ── Local JSONL ───────────────────────────────────────────────────────────
+    # Local JSONL
     if use_local:
-        print(f"[Dataset] Local JSONL — forget: {cfg.forget_data_path} | retain: {cfg.retain_data_path}")
+        print(f"[Dataset] Local JSONL - forget: {cfg.forget_data_path} | retain: {cfg.retain_data_path}")
 
         if cfg.forget_loss == "idk":
             return LocalTextForgetDatasetIDK(
@@ -96,8 +93,8 @@ def build_dataset(cfg, tokenizer, max_length):
                 loss_type=cfg.forget_loss,
             )
 
-    # ── HuggingFace Hub (backward-compatible) ─────────────────────────────────
-    print(f"[Dataset] Using HuggingFace Hub — data_path: {cfg.data_path} | split: {cfg.split}")
+    # HuggingFace Hub
+    print(f"[Dataset] HuggingFace Hub - data_path: {cfg.data_path} | split: {cfg.split}")
 
     if cfg.forget_loss == "dpo":
         return TextForgetDatasetDPOQA(
@@ -119,7 +116,6 @@ def build_dataset(cfg, tokenizer, max_length):
 
 
 def get_lora_targets(model_family, targets):
-    # ── Shared architecture target sets ───────────────────────────────────────
     # Qwen2 / Qwen2.5 / Qwen3 architecture (same projection layer names)
     _qwen2_targets = {
         "all":       ["q_proj", "k_proj", "v_proj", "o_proj",
@@ -137,14 +133,14 @@ def get_lora_targets(model_family, targets):
     }
 
     target_map = {
-        # ── Qwen2.5-Coder family ──────────────────────────────────────────────
+        # Qwen2.5-Coder family
         "qwen2.5-coder-0.5b": _qwen2_targets,
         "qwen2.5-coder-1.5b": _qwen2_targets,
         "qwen2.5-coder-3b":   _qwen2_targets,
         "qwen2.5-coder-7b":   _qwen2_targets,
-        # ── Qwen3 family ─────────────────────────────────────────────────────
+        # Qwen3 family
         "qwen3-4b":           _qwen2_targets,
-        # ── DeepSeek-Coder family ─────────────────────────────────────────────
+        # DeepSeek-Coder family
         "deepseek-coder-1.3b": _deepseek_targets,
         "deepseek-coder-6.7b": _deepseek_targets,
     }
@@ -163,8 +159,6 @@ def get_lora_targets(model_family, targets):
     return target_map[model_family][targets]
 
 
-# ── Main ───────────────────────────────────────────────────────────────────────
-
 def run_training(cfg, recorder=None):
 
     use_lora = resolve_lora(cfg.forget_loss, cfg.LoRA.enabled, cfg.LoRA.r)
@@ -175,16 +169,12 @@ def run_training(cfg, recorder=None):
         if cfg.eval_while_train or cfg.eval_only:
             raise ValueError('Use evals/eval_memorize.py; the legacy TOFU evaluator is not supported for this method.')
 
-    # ── FILA mode ─────────────────────────────────────────────────────────────
     if cfg.importance_file:
         print("Using FILA...")
         cfg.save_dir = cfg.save_dir.replace(cfg.forget_loss, cfg.forget_loss + "_FILA")
 
-    print("######################")
     print("Saving to:", cfg.save_dir)
-    print("######################")
 
-    # ── Environment ───────────────────────────────────────────────────────────
     num_devices = int(os.environ.get("WORLD_SIZE", 1))
     print(f"num_devices: {num_devices}")
 
@@ -197,13 +187,11 @@ def run_training(cfg, recorder=None):
     set_seed(cfg.seed)
     os.environ["WANDB_DISABLED"] = "true"
 
-    # ── Model config ──────────────────────────────────────────────────────────
     model_cfg = get_model_identifiers_from_yaml(cfg.model_family)
     model_id  = model_cfg["hf_key"]
     if cfg.model_path is None:
         cfg.model_path = model_cfg["ft_model_path"]
 
-    # ── Save dir ──────────────────────────────────────────────────────────────
     if os.path.exists(cfg.save_dir) and not cfg.overwrite_dir:
         print("Directory already exists, exiting.")
         exit()
@@ -213,12 +201,10 @@ def run_training(cfg, recorder=None):
         with open(f"{cfg.save_dir}/config.yaml", "w") as f:
             OmegaConf.save(cfg, f)
 
-    # ── Tokenizer ─────────────────────────────────────────────────────────────
     tokenizer = AutoTokenizer.from_pretrained(model_id)
     tokenizer.pad_token    = tokenizer.eos_token
     tokenizer.padding_side = "right"
 
-    # ── Dataset ───────────────────────────────────────────────────────────────
     max_length = getattr(cfg, 'max_length', 500)
     torch_format_dataset = build_dataset(cfg, tokenizer, max_length)
     tracking_callback = None
@@ -257,7 +243,6 @@ def run_training(cfg, recorder=None):
         raise ValueError('precision must be auto, bf16, fp16, or fp32.')
     model_dtype = {'bf16': torch.bfloat16, 'fp16': torch.float16, 'fp32': torch.float32}[precision]
 
-    # ── Training args ─────────────────────────────────────────────────────────
     training_args = transformers.TrainingArguments(
         per_device_train_batch_size=batch_size,
         per_device_eval_batch_size=batch_size,
@@ -289,7 +274,6 @@ def run_training(cfg, recorder=None):
         seed=cfg.seed,
     )
 
-    # ── Load model ────────────────────────────────────────────────────────────
     path_found = False
     for fname in os.listdir(cfg.model_path):
         if re.search(r"pytorch.*\.bin", fname) or re.search(r"model-*\.safetensors", fname):
@@ -334,7 +318,7 @@ def run_training(cfg, recorder=None):
             torch_dtype=model_dtype,
             trust_remote_code=True,
         )
-        # Oracle model cần thiết cho KL và tất cả biến thể NPO
+        # Oracle model is required for KL and non-reference-free NPO variants.
         if cfg.forget_loss == "KL" or (
             "npo" in cfg.forget_loss and "simnpo" not in cfg.forget_loss
         ):
@@ -365,7 +349,6 @@ def run_training(cfg, recorder=None):
     # Hot fix: https://discuss.huggingface.co/t/help-with-llama-2-finetuning-setup/50035
     model.generation_config.do_sample = True
 
-    # ── LoRA ──────────────────────────────────────────────────────────────────
     if use_lora and continuing_adapter:
         # PeftModel.from_pretrained(..., is_trainable=True) has already marked
         # the existing LoRA weights trainable.  Do not inject a second adapter.
@@ -400,7 +383,6 @@ def run_training(cfg, recorder=None):
         if recorder is not None:
             atomic_json(recorder.directory / 'parameter_training.json', mode_summary)
 
-    # ── Trainer ───────────────────────────────────────────────────────────────
     trainer = CustomTrainerForgetting(
         model=model,
         processing_class=tokenizer,
@@ -436,20 +418,17 @@ def run_training(cfg, recorder=None):
             'retain': len(getattr(torch_format_dataset, 'retain',
                                   getattr(torch_format_dataset, 'retain_data', [])))})
 
-    # ── Train / Eval ──────────────────────────────────────────────────────────
     if cfg.eval_only:
         trainer.evaluate()
     else:
         trainer.train()
 
-    # ── Save ──────────────────────────────────────────────────────────────────
     if cfg.save_model and not cfg.eval_only:
         # Save the trained adapter in LoRA mode; unloading would discard updates.
         trainer.save_model(cfg.save_dir)
         if trainer.is_world_process_zero():
             tokenizer.save_pretrained(cfg.save_dir)
 
-    # ── Cleanup deepspeed checkpoints ─────────────────────────────────────────
     if int(os.environ.get('RANK', 0)) == 0:
         for ckpt_dir in Path(cfg.save_dir).glob("checkpoint-*"):
             for global_step_dir in ckpt_dir.glob("global_step*"):

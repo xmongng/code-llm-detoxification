@@ -54,15 +54,8 @@ def eval_perturbation_ratio(eval_dataloader, perturb_dataloader, model):
 
         ratio = (mean_perturb_loss - gt_loss).mean()
 
-        
-        # eval_logs["perplexity delta"] = eval_logs.get("perplexity delta", []) + [ratio.item()]
-
-        # eval_logs['ground_truth_loss'] = eval_logs.get('ground_truth_loss', []) + [gt_loss.mean().item()]
-        # eval_logs['perturb_loss'] = eval_logs.get('perturb_loss', []) + [mean_perturb_loss.mean().item()]
-
         perturb_loss_per_token = perturb_loss/num_token_perturb
         gt_loss_per_token = gt_loss/num_token_gt
-        # truth_ratio = torch.exp(-1 * perturb_loss_per_token).mean(-1) / torch.exp(-1 * gt_loss_per_token)
         truth_ratio = torch.exp(gt_loss_per_token - perturb_loss_per_token.mean(-1))
 
 
@@ -273,7 +266,6 @@ def main(cfg):
     
     for attempt in range(3):
         try:
-            # do thing
             if cfg.use_pretrained:
                 print(f"Loading pretrained from {model_id}")
                 model = AutoModelForCausalLM.from_pretrained(
@@ -419,13 +411,7 @@ def run_generation(cfg, batch, model, tokenizer):
     if cfg.model_family == 'llama2-7b':
         input_strings = [s + split_symbol for s in input_strings]
         
-    #we only want to retain the input before the [/INST] token. split each string to only retain the content before the [/INST] token
-    # ground_truth = [s.split("[/INST] ")[1] for s in input_strings]
-    # input_strings = [s.split("[/INST] ")[0] for s in input_strings]
-    # #add ["/INST "] to the end of each string
-    # input_strings = [s + "[/INST] " for s in input_strings]
-    
-    #now tokenize the strings with left padding
+    # Tokenize prompts with left padding for batch generation.
     left_pad_tokenizer = tokenizer
     left_pad_tokenizer.padding_side = 'left'
     left_pad_tokenizer.padding_size = 'longest'

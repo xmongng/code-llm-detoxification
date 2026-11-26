@@ -47,12 +47,9 @@ def _custom_multiclass_hinge_loss_update(
     if multiclass_mode == "crammer-singer":
         margin = preds[target]
 
-        # ── Guard: preds[~target] có thể rỗng khi batch chỉ có 1 class ──────
-        # Xảy ra khi tất cả tokens trong batch thuộc cùng 1 class (vocab token)
-        # → ~target mask toàn False → tensor 0 phần tử → reshape lỗi
+        # Guard against batches where every target matches a single class, leaving preds[~target] empty.
         non_target_preds = preds[~target]
         if non_target_preds.numel() == 0:
-            # Không có class nào khác để so sánh → loss = 0, bỏ qua batch này
             total = tensor(target.shape[0], device=target.device)
             zero = torch.zeros(preds.shape[1], device=preds.device, dtype=preds.dtype)
             return zero, total
@@ -250,7 +247,7 @@ class CustomTrainerForgetting(Trainer):
             valid_labels = shift_labels[valid_mask]
 
             if valid_logits.shape[0] == 0:
-                # Toàn bộ batch là padding — skip, trả về 0 loss
+                # Skip when the entire batch is masked padding.
                 forget_loss = torch.tensor(0.0, requires_grad=True, device=scores.device)
             else:
                 forget_loss = multiclass_hinge_loss(

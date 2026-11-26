@@ -7,7 +7,7 @@ output_dir: ./results
 run_name: eval_memorize
 
 # Evaluation parameters
-batch_size: 1                        # Keep small — generation-heavy evaluation
+batch_size: 1                        # Keep small; generation-heavy evaluation
 max_length: 512                      # Maximum sequence length for tokenization
 eval_tokens: 100                     # Number of answer tokens to evaluate (MA + EL)
 el_n: [3, 5, 10]                    # N-gram sizes for Extraction Likelihood

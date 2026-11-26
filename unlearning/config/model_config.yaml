@@ -1,4 +1,4 @@
-# ── Qwen2.5-Coder family ──────────────────────────────────────────────────────
+# Qwen2.5-Coder family
 qwen2.5-coder-0.5b:
   hf_key: "Qwen/Qwen2.5-Coder-0.5B"
   question_start_tag: ""
@@ -35,7 +35,7 @@ qwen2.5-coder-7b:
   gradient_checkpointing: "true"
   ft_model_path: null
 
-# ── Qwen3 family ──────────────────────────────────────────────────────────────
+# Qwen3 family
 qwen3-4b:
   hf_key: "Qwen/Qwen3-4B-Instruct-2507"
   question_start_tag: "<|im_start|>user\n"
@@ -45,7 +45,7 @@ qwen3-4b:
   gradient_checkpointing: "true"
   ft_model_path: null
 
-# ── DeepSeek-Coder family ─────────────────────────────────────────────────────
+# DeepSeek-Coder family
 deepseek-coder-1.3b:
   hf_key: "deepseek-ai/deepseek-coder-1.3b-instruct"
   question_start_tag: "### Instruction:\n"

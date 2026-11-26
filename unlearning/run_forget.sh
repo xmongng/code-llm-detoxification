@@ -1,4 +1,4 @@
-export HF_HOME='/data/sungjuncho/tmp/' # change to your HF cache directory
+export HF_HOME="${HF_HOME:-$HOME/.cache/huggingface}"
 MASTER_PORT=28765
 
 MODELS=( phi ) # llama2-7b

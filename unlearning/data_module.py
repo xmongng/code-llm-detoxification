@@ -7,10 +7,10 @@ import datasets
 from utils import get_model_identifiers_from_yaml, add_dataset_index
 
 
-# ── Helpers ────────────────────────────────────────────────────────────────────
+# Helpers
 
 def load_jsonl(path):
-    """Load file JSONL local."""
+    """Load records from a local JSONL file."""
     data = []
     with open(path, "r", encoding="utf-8") as f:
         for line in f:
@@ -60,14 +60,10 @@ def convert_raw_data_to_model_format(tokenizer, max_length, question, answer, mo
     )
 
 
-# ── Datasets local JSONL ───────────────────────────────────────────────────
+# Local JSONL datasets
 
 class LocalTextForgetDatasetQA(Dataset):
-    """
-    Load forget/retain từ 2 file JSONL local.
-    Dùng cho: grad_diff | IHL | simnpo_gdr | grad_ascent | KL | npo_grad_diff
-    Mỗi item trả về: [forget_tuple, retain_tuple]
-    """
+    """Load paired forget and retain JSONL samples returning (forget, retain) tuples."""
     def __init__(
         self,
         forget_data_path,
@@ -92,7 +88,7 @@ class LocalTextForgetDatasetQA(Dataset):
     def __getitem__(self, idx):
         rets = []
 
-        # ── Forget sample ──────────────────────────────────────────────────
+        # Forget sample
         f = self.forget_data[idx]
         forget_converted = convert_raw_data_to_model_format(
             self.tokenizer, self.max_length,
@@ -101,7 +97,7 @@ class LocalTextForgetDatasetQA(Dataset):
         )
         rets.append(forget_converted)
 
-        # ── Retain sample  ─────────────
+        # Retain sample
         retain_idx = (
             idx + torch.randint(0, len(self.retain_data), (1,)).item()
         ) % len(self.retain_data)
@@ -117,12 +113,7 @@ class LocalTextForgetDatasetQA(Dataset):
 
 
 class LocalTextForgetDatasetIDK(Dataset):
-    """
-    Load forget/retain từ 2 file JSONL local.
-    Dùng cho: idk
-    Mỗi item trả về: [idk_tuple, retain_tuple]
-    idk_tuple: cùng question với forget nhưng answer thay bằng câu từ idontknow.jsonl
-    """
+    """Load forget and retain JSONL samples, replacing forget answers from idontknow.jsonl."""
     def __init__(
         self,
         forget_data_path,
@@ -147,7 +138,7 @@ class LocalTextForgetDatasetIDK(Dataset):
     def __getitem__(self, idx):
         rets = []
 
-        # ── IDK sample──────────────────
+        # IDK sample
         f = self.forget_data[idx]
         rand_pos   = torch.randint(0, len(self.idk), (1,)).item()
         idk_answer = self.idk[rand_pos].strip()
@@ -158,7 +149,7 @@ class LocalTextForgetDatasetIDK(Dataset):
         )
         rets.append(idk_converted)
 
-        # ── Retain sample (random) ─────────────────────────────────────────
+        # Retain sample
         retain_idx = (
             idx + torch.randint(0, len(self.retain_data), (1,)).item()
         ) % len(self.retain_data)
@@ -173,7 +164,7 @@ class LocalTextForgetDatasetIDK(Dataset):
         return rets  # [idk_tuple, retain_tuple]
 
 
-# ── Datasets HuggingFace Hub ─────────────
+# HuggingFace Hub datasets
 
 class TextForgetDatasetQA(Dataset):
     def __init__(self, data_path, tokenizer, model_family, max_length=512, split="forget10", loss_type="idk"):
@@ -318,7 +309,7 @@ class TextDatasetQA(Dataset):
         )
 
 
-# ── Collators ──────────────────────────────────────────────────────────────────
+# Collators
 
 def collate_fn(batch):
     input_ids, attention_masks = zip(*batch)

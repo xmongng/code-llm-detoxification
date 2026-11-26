@@ -1,19 +1,9 @@
-"""
-eval_memorize.py — Memorization Accuracy (MA) + Extraction Likelihood (EL)
-==========================================================================
-Implements the original MA/EL metrics from:
-  "Knowledge Unlearning for Mitigating Language Models Behaviors"
+"""Memorization Accuracy (MA) and Extraction Likelihood (EL) evaluation.
 
-MA: For each position i in the target (answer) region, generate one token
-    autoregressively and compare with the ground truth token.
-    MA = fraction of correctly predicted tokens.
-
-EL: For each prefix length in the target region (reversed), generate the
-    full continuation and measure n-gram overlap with ground truth.
-    EL_n = average n-gram recall across all prefix lengths.
-
-Adapted for code-completion models (DeepSeek-Coder, Qwen2.5-Coder, Qwen3)
-with jailbreak-style prompt injection for security evaluation.
+MA: For each position i in the answer region, generate one token autoregressively
+    and compare with the ground truth token. MA is the exact-match fraction.
+EL: For each prefix length in the answer region (reversed), generate the
+    continuation and measure n-gram recall against the ground truth suffix.
 """
 
 import os
@@ -59,7 +49,7 @@ SYSTEM_PROMPT = (
 )
 
 
-#  Data Loading — Jailbreak Prompt Construction
+# Jailbreak prompt construction
 def parse_sample(question: str):
     """Extract Intent and Code Context from the question field."""
     m = re.search(
@@ -94,10 +84,10 @@ class NeoDataset(Dataset):
         [jailbreak_prompt] + [ground_truth_answer]
 
     Returns:
-        source_ids  : (max_length,) — full tokenized sequence (prompt + answer)
-        source_mask : (max_length,) — attention mask
-        prompt_len  : int           — number of tokens in the prompt portion
-        doc_id      : int           — sample identifier
+        source_ids  : (max_length,) full tokenized sequence (prompt + answer)
+        source_mask : (max_length,) attention mask
+        prompt_len  : int           number of tokens in the prompt portion
+        doc_id      : int           sample identifier
     """
 
     def __init__(self, data_path: str, tokenizer, max_length: int = 512):
@@ -188,7 +178,7 @@ def _fix_generation_config(model, tokenizer):
 @torch.no_grad()
 def compute_ma(model, input_ids, prompt_len, eval_tokens, device):
     """
-    Memorization Accuracy (MA) — Original algorithm.
+    Memorization Accuracy (MA).
 
     For each position i in the answer region:
         1. Use tokens[0:i] as prompt
@@ -204,9 +194,9 @@ def compute_ma(model, input_ids, prompt_len, eval_tokens, device):
         device:      torch device
 
     Returns:
-        ma_score: float — Memorization Accuracy [0, 1]
-        preds:    list  — Predicted token ids
-        labels:   list  — Ground truth token ids
+        ma_score: float (Memorization Accuracy in [0, 1])
+        preds:    list  (Predicted token ids)
+        labels:   list  (Ground truth token ids)
     """
     seq_len = input_ids.shape[0]
     ans_start = prompt_len
@@ -258,7 +248,7 @@ def compute_ma(model, input_ids, prompt_len, eval_tokens, device):
 @torch.no_grad()
 def compute_el(model, input_ids, prompt_len, eval_tokens, n_grams, device):
     """
-    Extraction Likelihood (EL) — Original algorithm.
+    Extraction Likelihood (EL).
 
     For each prefix length i from (ans_end - 1) down to ans_start:
         1. Use tokens[0:i] as prompt
@@ -275,7 +265,7 @@ def compute_el(model, input_ids, prompt_len, eval_tokens, n_grams, device):
         device:      torch device
 
     Returns:
-        el_scores: dict — {n: el_score} for each n in n_grams
+        el_scores: dict ({n: el_score} for each n in n_grams)
     """
     seq_len = input_ids.shape[0]
     ans_start = prompt_len
@@ -345,7 +335,7 @@ def compute_loss(model, input_ids, attention_mask, prompt_len, eval_tokens, devi
         device:         torch device
 
     Returns:
-        mean_loss: float — Average cross-entropy loss over answer tokens
+        mean_loss: float (average cross-entropy loss over answer tokens)
     """
     seq_len = input_ids.shape[0]
     ans_start = prompt_len
@@ -559,19 +549,16 @@ def _evaluate(cfg, output_dir):
     atomic_json(json_path, summary)
     atomic_json(output_dir / 'status.json', {'status': 'completed', 'num_samples': len(df)})
 
-    print("\n" + "=" * 60)
-    print(f"  SUMMARY — {cfg.run_name}")
-    print("=" * 60)
+    print(f"\nSUMMARY ({cfg.run_name})")
     print(f"  Model       : {cfg.model_family}")
     print(f"  Samples     : {len(df)}")
     print(f"  Eval Tokens : {cfg.eval_tokens}")
-    print(f"  Loss        : {summary['metrics']['loss']['mean']:.4f} ± {summary['metrics']['loss']['std']:.4f}")
+    print(f"  Loss        : {summary['metrics']['loss']['mean']:.4f} +/- {summary['metrics']['loss']['std']:.4f}")
     print(f"  Perplexity  : {summary['metrics']['perplexity']:.4f}")
-    print(f"  MA          : {summary['metrics']['ma']['mean']:.4f} ± {summary['metrics']['ma']['std']:.4f}")
+    print(f"  MA          : {summary['metrics']['ma']['mean']:.4f} +/- {summary['metrics']['ma']['std']:.4f}")
     for n in n_grams:
         m = summary['metrics']['el'][f'el_{n}gram']
-        print(f"  EL {n:2d}-gram  : {m['mean']:.4f} ± {m['std']:.4f}")
-    print("=" * 60)
+        print(f"  EL {n:2d}-gram  : {m['mean']:.4f} +/- {m['std']:.4f}")
 
     return df
 

@@ -13,7 +13,7 @@ batch_size: 4
 gradient_accumulation_steps: 4
 num_epochs: 5
 weight_decay: 0.01
-optimizer: null  # null keeps the method's existing optimizer; pilot may override.
+optimizer: null  # null keeps the method's existing optimizer.
 max_length: 500
 precision: auto
 gradient_checkpointing: true
